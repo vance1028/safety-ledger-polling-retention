@@ -103,7 +103,9 @@ test('确认回执只能从当期有限槽位读出', async () => {
     assert.equal((await outside.next()).events.length, 0);
     for (const [connection, slot] of [[outside,2],[outside,3],[shift,'custody']]) {
       connection.send({id:String(slot),op:'read-slot',slot});
-      assert.ok((await connection.next()).event);
+      let reply;
+      do { reply = await connection.next(); } while (reply.id !== String(slot));
+      assert.ok(reply.event);
     }
     outside.send({id:'beyond',op:'read-slot',slot:3});
     assert.equal((await outside.next()).type, 'slot-unavailable');

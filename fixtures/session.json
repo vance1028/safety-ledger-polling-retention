@@ -1,0 +1,207 @@
+{
+  "parameters": {
+    "slots": {
+      "available": 3,
+      "readBy": 41,
+      "overwrittenAt": 44
+    },
+    "mixed": {
+      "group": "wing3",
+      "required": [
+        2,
+        3
+      ],
+      "handoffNeeds": true
+    },
+    "simple": {
+      "groups": [
+        "wing5",
+        "yard",
+        "repair"
+      ],
+      "slots": [
+        4,
+        5,
+        6
+      ]
+    },
+    "intake": {
+      "at": 42,
+      "repeatBy": 63
+    },
+    "prior": {
+      "unrelated": "wing1",
+      "done": true
+    },
+    "released": {
+      "group": "wing1",
+      "by": "old-head",
+      "proof": "c1"
+    },
+    "combined": {
+      "twoSlots": [
+        2,
+        3
+      ],
+      "workerProofCost": 1,
+      "independentOnlyIfAll": true
+    }
+  },
+  "devices": [
+    {
+      "id": "floor",
+      "mode": "line",
+      "boot": 2,
+      "history": 5,
+      "receipts": 1
+    },
+    {
+      "id": "outside",
+      "mode": "binary",
+      "boot": 3,
+      "history": 6,
+      "receipts": 2
+    },
+    {
+      "id": "passes",
+      "mode": "udp",
+      "boot": 4,
+      "history": 7,
+      "receipts": 3
+    },
+    {
+      "id": "shift",
+      "mode": "line",
+      "boot": 5,
+      "history": 5,
+      "receipts": 1
+    },
+    {
+      "id": "proof",
+      "mode": "binary",
+      "boot": 6,
+      "history": 6,
+      "receipts": 2
+    }
+  ],
+  "events": [
+    [
+      8,
+      "floor",
+      "notice",
+      {
+        "unit": "n2",
+        "generation": 9,
+        "round": "r8",
+        "audience": [
+          "wing3"
+        ],
+        "received": true
+      }
+    ],
+    [
+      11,
+      "outside",
+      "ack",
+      {
+        "panel": "o1",
+        "epoch": 6,
+        "slot": 2,
+        "group": "wing3",
+        "actual": false,
+        "noticeIds": [
+          "n2"
+        ],
+        "at": 11
+      }
+    ],
+    [
+      17,
+      "passes",
+      "ack",
+      {
+        "panel": "x1",
+        "epoch": 3,
+        "slot": 4,
+        "group": "wing5",
+        "actual": true,
+        "noticeIds": [
+          "n5"
+        ],
+        "at": 17
+      }
+    ],
+    [
+      20,
+      "shift",
+      "custody",
+      {
+        "worker": "A",
+        "zone": "wing3",
+        "epoch": 6,
+        "handoff": "w5",
+        "accepted": true
+      }
+    ],
+    [
+      24,
+      "floor",
+      "ack",
+      {
+        "panel": "f1",
+        "epoch": 9,
+        "slot": 5,
+        "group": "yard",
+        "actual": true,
+        "noticeIds": [
+          "y3"
+        ],
+        "at": 24
+      }
+    ],
+    [
+      27,
+      "proof",
+      "ack",
+      {
+        "panel": "p1",
+        "epoch": 2,
+        "slot": 6,
+        "group": "repair",
+        "actual": true,
+        "noticeIds": [
+          "r8"
+        ],
+        "at": 27
+      }
+    ],
+    [
+      32,
+      "outside",
+      "ack",
+      {
+        "panel": "o1",
+        "epoch": 6,
+        "slot": 3,
+        "group": "wing3",
+        "actual": true,
+        "noticeIds": [
+          "n2"
+        ],
+        "at": 32
+      }
+    ],
+    [
+      35,
+      "shift",
+      "custody",
+      {
+        "worker": "B",
+        "zone": "wing3",
+        "epoch": 6,
+        "handoff": "w5",
+        "accepted": true
+      }
+    ]
+  ]
+}

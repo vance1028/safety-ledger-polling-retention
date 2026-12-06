@@ -108,9 +108,9 @@
         "epoch": 6,
         "slot": 2,
         "group": "wing3",
-        "actual": false,
+        "actual": true,
         "noticeIds": [
-          "n2"
+          "n2-a"
         ],
         "at": 11
       }
@@ -186,7 +186,7 @@
         "group": "wing3",
         "actual": true,
         "noticeIds": [
-          "n2"
+          "n2-b"
         ],
         "at": 32
       }

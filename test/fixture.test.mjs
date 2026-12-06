@@ -90,3 +90,27 @@ test('真实端口支持单端断接、读回和新代次的独立现场来件',
   }
 });
 
+
+test('确认回执只能从当期有限槽位读出', async () => {
+  const bench = await createBench(fixture);
+  const ctl = await client({ port: bench.addresses.controller, mode: 'line' });
+  const outside = await client(bench.addresses.devices.outside);
+  const shift = await client(bench.addresses.devices.shift);
+  try {
+    ctl.send({op:'advance',to:35});
+    assert.equal((await ctl.next()).type, 'advance');
+    outside.send({id:'summary',op:'read'});
+    assert.equal((await outside.next()).events.length, 0);
+    for (const [connection, slot] of [[outside,2],[outside,3],[shift,'custody']]) {
+      connection.send({id:String(slot),op:'read-slot',slot});
+      assert.ok((await connection.next()).event);
+    }
+    outside.send({id:'beyond',op:'read-slot',slot:3});
+    assert.equal((await outside.next()).type, 'slot-unavailable');
+  } finally {
+    outside.close();
+    shift.close();
+    ctl.close();
+    await bench.close();
+  }
+});

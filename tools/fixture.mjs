@@ -93,6 +93,7 @@ export async function createBench(fixture) {
   const seenCommands = [];
   let sceneTime = 0;
   let cursor = 0;
+  let readsLeft = fixture.parameters.slots.available;
   for (const profile of fixture.devices) {
     const { id, mode } = profile;
     const state = { boot: profile.boot, index: 0, cache: [], receipts: new Map(),
@@ -107,12 +108,23 @@ export async function createBench(fixture) {
         send({ ...meta, type: 'hello', depth: profile.history });
         return;
       }
+      if (request.op === 'read-slot') {
+        if (sceneTime > fixture.parameters.slots.readBy || readsLeft === 0) {
+          send({ ...meta, type: 'slot-unavailable' });
+          return;
+        }
+        readsLeft -= 1;
+        const event = state.cache.find((item) => item.body.slot === request.slot ||
+          (request.slot === 'custody' && item.kind === 'custody' && item.body.worker === 'B'));
+        send({ ...meta, type: 'slot', event: event ?? null, readsLeft });
+        return;
+      }
       if (request.op === 'read') {
         const after = request.after ?? 0;
         const sameBoot = (request.boot ?? state.boot) === state.boot;
         const first = state.cache[0]?.index ?? state.index + 1;
         send({ ...meta, type: 'history', gap: !sameBoot || first > after + 1,
-          events: sameBoot ? state.cache.filter((item) => item.index > after) : [],
+          events: sameBoot ? state.cache.filter((item) => item.index > after && !retainedOnly(item)) : [],
           receipts: sameBoot ? [...state.receipts.values()] : [] });
         return;
       }
@@ -139,12 +151,16 @@ export async function createBench(fixture) {
     devices.set(id, state);
   }
 
+  function retainedOnly(message) {
+    return message.kind === 'ack' || (message.kind === 'custody' && message.body.worker === 'B');
+  }
+
   function emit(at, id, kind, body) {
     const state = devices.get(id);
     const message = { device: id, at, boot: state.boot, index: ++state.index, kind, body };
     state.cache.push(message);
     if (state.cache.length > state.history) state.cache.shift();
-    if (state.online) state.connection.emit(message);
+    if (state.online && !retainedOnly(message)) state.connection.emit(message);
   }
 
   const control = await endpoint('line', (operation, send) => {

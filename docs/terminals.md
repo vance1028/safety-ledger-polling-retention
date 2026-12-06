@@ -9,3 +9,5 @@
 ## 现场来件
 
 notice 报 unit、generation、round、audience、received；ack 报 panel、epoch、slot、group、actual、noticeIds、at；custody 报 worker、zone、epoch、handoff、accepted。readSlots 是下一轮覆盖前可以真正读出的 slot 合计。旧终端没有跨代次的历史回读。台架的 injection 来件为模拟现场反馈。
+
+有限回执不经推送或通用 history 交出。向对应终端发 op=read-slot、id 和 slot 可读取指定的物理位置，岗交凭据采用 slot=custody。每次接收读请求消耗一个本轮配额，即使目标槽没有相应内容。普通观察与命令收件事件仍可回读。模拟时钟超过 readBy 以后，读上述位置返回 slot-unavailable。硬件来件只是当时的材料，不生成作业签收。

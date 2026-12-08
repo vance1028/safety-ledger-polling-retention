@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>7号楼巡查演练 · 值班告知与轮值台</title>
+<style>
+:root{--ink:#1f2933;--muted:#7b8794;--line:#d9e0e6;--bg:#eef2f5;--blue:#1d4e89;--green:#157347;--amber:#b7791f;--red:#b42318}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif;font-size:14px}
+header{background:linear-gradient(100deg,#102a43,#1d4e89);color:#fff;padding:14px 22px;display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+header h1{font-size:18px;margin:0;flex-basis:100%}
+.pill{background:#ffffff22;border:1px solid #ffffff44;border-radius:999px;padding:3px 12px;font-size:12px}
+main{max-width:1280px;margin:16px auto;padding:0 16px;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:0 1px 3px #00000012}
+.card.wide{grid-column:1/-1}
+h2{font-size:15px;margin:0 0 10px;border-left:4px solid var(--blue);padding-left:8px}
+h3{font-size:13px;margin:14px 0 6px;color:#334e68}
+label{display:block;font-size:12px;color:var(--muted);margin:8px 0 3px}
+input,select,textarea{width:100%;padding:7px 9px;border:1px solid #c4cdd6;border-radius:7px;font-size:13px;font-family:inherit}
+textarea{min-height:120px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;white-space:pre-wrap}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+.row>div{flex:1;min-width:120px}
+button{padding:8px 14px;border:0;border-radius:8px;background:var(--blue);color:#fff;font-size:13px;cursor:pointer;white-space:nowrap}
+button:hover{filter:brightness(1.08)}
+button.green{background:var(--green)} button.amber{background:var(--amber)} button.ghost{background:#e4e7eb;color:#334e68}
+button:disabled{opacity:.5;cursor:not-allowed}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{border-bottom:1px solid #e6ebf0;padding:5px 6px;text-align:left;vertical-align:top}
+th{color:#52606d;background:#f7f9fb;position:sticky;top:0}
+.badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:600}
+.b-joint-complete,.b-confirmed{background:#d1fae5;color:#065f46}
+.b-partial{background:#fef3c7;color:#92400e}
+.b-issued{background:#e0e7ff;color:#3730a3}
+.b-late-recorded{background:#ffedd5;color:#9a3412}
+.b-open{background:#e0f2fe;color:#075985} .b-dispatched{background:#fef9c3;color:#854d0e} .b-confirmed-req{background:#d1fae5;color:#065f46} .b-partial-req{background:#fef3c7;color:#92400e}
+#toast{position:fixed;right:18px;bottom:18px;max-width:420px;background:#102a43;color:#fff;padding:12px 16px;border-radius:10px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:99;white-space:pre-wrap}
+#toast.show{opacity:.96}
+.muted{color:var(--muted);font-size:12px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.scroll{max-height:340px;overflow:auto}
+code{background:#f0f4f8;padding:1px 5px;border-radius:4px;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🏢 7号楼巡查演练 · 本地告知与轮值服务（值班台）</h1>
+  <span class="pill" id="h-health">连接中…</span>
+  <span class="pill" id="h-clock">时钟 —</span>
+  <span class="pill" id="h-bench">台架 —</span>
+  <span class="pill" id="h-yard">外院 —</span>
+  <button class="ghost" onclick="refreshAll()">刷新</button>
+</header>
+<main>
+  <section class="card">
+    <h2>① 模拟时钟与外院同步</h2>
+    <div class="row">
+      <div><label>推进台架时钟到（整数）</label><input id="clock-to" type="number" value="35"></div>
+      <button onclick="advanceClock()">推进</button>
+      <button class="green" onclick="syncYard()">同步外院收件</button>
+    </div>
+    <h3>当前期次</h3>
+    <div id="periods" class="scroll"></div>
+  </section>
+
+  <section class="card">
+    <h2>② 当前材料期 r8：唯一读窗的取舍</h2>
+    <p class="muted">读窗配额 3 次（readBy=41，overwrittenAt=44）。联合组 wing3 需 槽2+n2-a、槽3+n2-b 两个连续位置 + shift 岗位 custody(B) 一条实接，共 3 读；三条独立回执 wing5@4 / yard@5 / repair@6 也共 3 读。</p>
+    <div class="row">
+      <button class="green" onclick="runPlan('combined')">方案A：保住联合组合回执（2槽+岗位）</button>
+      <button class="amber" onclick="runPlan('simple')">方案B：先搬三条独立回执（槽4/5/6）</button>
+    </div>
+    <h3>读取计划结果</h3>
+    <div id="plans" class="scroll"></div>
+    <h3>岗位交接（生成锁定交班单）</h3>
+    <div class="row">
+      <div><label>交班人</label><input id="from-worker" value="old-head"></div>
+      <div><label>接班人</label><input id="to-worker" value="值班员·接班"></div>
+      <button onclick="doHandover('r8')">办理 r8 交接</button>
+      <button class="ghost" onclick="closeWindow('r8')">关闭读窗</button>
+    </div>
+  </section>
+
+  <section class="card wide">
+    <h2>③ 交班单（安全办公室实际交班信息）</h2>
+    <div class="row" style="margin-bottom:8px">
+      <div style="max-width:200px"><label>查看期次</label><input id="sheet-period" value="r8"></div>
+      <button onclick="loadSheet()">读取交班单</button>
+      <button class="ghost" onclick="downloadSheet()">下载 Markdown</button>
+    </div>
+    <textarea id="sheet-md" readonly placeholder="办理交接或选择期次后显示交班单…"></textarea>
+  </section>
+
+  <section class="card">
+    <h2>④ 待交班补办请求（同一请求核对谁接到补办）</h2>
+    <div class="row">
+      <button class="amber" onclick="createMakeup('r8')">从 r8 未证实群组创建补办请求</button>
+      <button onclick="dispatchMakeup()">派发选中请求</button>
+      <button class="green" onclick="syncYard()">回读外院确认</button>
+    </div>
+    <div id="makeups" class="scroll" style="margin-top:8px"></div>
+    <p class="muted">派发会在 r9 以<strong>新分组快照</strong>对每个目标实发新告知；外院端提交新的纸卡/按钮确认后，点「回读外院确认」核对，全部目标 confirmed 后才可继续下一班。</p>
+  </section>
+
+  <section class="card">
+    <h2>⑤ 新楼层端 + 资料外新告知（完整路径验证）</h2>
+    <div class="grid2">
+      <div><label>新期次 id（资料中不存在）</label><input id="n-round" value="r-new"></div>
+      <div><label>群组 id / 名称</label><input id="n-group" value="night9"></div>
+      <div><label>新告知编号</label><input id="n-notice" value="n9-unknown"></div>
+      <div><label>新楼层终端 id</label><input id="n-device" value="floor-new"></div>
+      <div><label>物理槽 slot</label><input id="n-slot" type="number" value="1"></div>
+      <div><label>新分组人员（逗号分隔）</label><input id="n-members" value="周新·新楼层端,陈值·夜巡"></div>
+    </div>
+    <div class="row">
+      <button onclick="newRoundAndNotice()">建轮次→冻结分组→建告知→<b>真实实发</b></button>
+      <button class="green" onclick="simulateFieldAck()">模拟现场确认注入并回读</button>
+    </div>
+    <h3>迟来确认复核</h3>
+    <div id="late" class="scroll"></div>
+  </section>
+
+  <section class="card wide">
+    <h2>⑥ 台账：派发与证据（每条确认都可对应期/岗位/终端代次/当时范围）</h2>
+    <div class="grid2">
+      <div><h3>真实派发（commands 交叉核实）</h3><div id="dispatches" class="scroll"></div></div>
+      <div><h3>已捕获证据</h3><div id="evidences" class="scroll"></div></div>
+    </div>
+  </section>
+</main>
+<div id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+function toast(msg, ok=true){const t=$('toast');t.textContent=(ok?'✓ ':'✗ ')+msg;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),4200);}
+async function api(path, opts={}){
+  const r = await fetch(path, opts);
+  let j=null; try{j=await r.json();}catch{}
+  if(!r.ok) throw new Error((j&&(j.message||j.error))||('HTTP '+r.status));
+  return j;
+}
+const post=(p,b)=>api(p,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b??{})});
+const badge=(s)=>{const map={ 'joint-complete':'b-joint-complete',confirmed:'b-confirmed',partial:'b-partial',issued:'b-issued', 'late-recorded':'b-late-recorded', open:'b-open', dispatched:'b-dispatched', confirmed_req:'b-confirmed-req', partial_req:'b-partial-req' };
+  const cls = map[s] || 'b-issued'; const label = s==='confirmed_req'?'confirmed':s; return `<span class="badge ${cls}">${label}</span>`;};
+
+async function advanceClock(){ try{const j=await post('/api/clock/advance',{to:Number($('clock-to').value)});toast('时钟推进到 '+j.clock);refreshAll();}catch(e){toast(e.message,false);} }
+async function syncYard(){ try{const j=await post('/api/yard/sync',{});toast('外院同步：确认入账 '+j.confirmed.length+'，迟来 '+j.late.length+'，重复跳过 '+j.duplicate.length);refreshAll();loadSheet();}catch(e){toast('同步失败：'+e.message,false);} }
+
+async function runPlan(strategy){
+  try{
+    const plan = await post('/api/read-plans',{periodId:'r8',strategy});
+    toast('计划 '+plan.id+'（'+plan.targets.length+' 读）已创建，开始真实读取…');
+    const done = await post('/api/read-plans/'+plan.id+'/execute',{});
+    const ok = done.results.filter(r=>r.outcome==='verified').length;
+    toast('读取完成：'+ok+'/'+done.targets.length+' 核实，状态 '+done.status);
+    refreshAll(); loadSheet();
+  }catch(e){toast('读窗执行失败：'+e.message,false);}
+}
+async function doHandover(period){
+  try{const v=await post('/api/handover',{periodId:period,fromWorker:$('from-worker').value,toWorker:$('to-worker').value});
+    toast('交班单已锁定：'+v.sheet.id+'；完整组 '+v.sheet.summary.jointComplete.join(',')+'；确认组 '+v.sheet.summary.confirmed.join(','));
+    loadSheet(); refreshAll();
+  }catch(e){toast('交接失败：'+e.message,false);}
+}
+async function closeWindow(period){ try{await post('/api/window/close',{periodId:period,status:'time-closed'});toast('读窗已关闭');refreshAll();}catch(e){toast(e.message,false);} }
+
+async function loadSheet(){
+  const p=$('sheet-period').value.trim();
+  try{const v=await api('/api/sheet?period='+encodeURIComponent(p)); $('sheet-md').value=v.markdown;}
+  catch(e){$('sheet-md').value='加载失败：'+e.message;}
+}
+function downloadSheet(){
+  const text=$('sheet-md').value; const blob=new Blob([text],{type:'text/markdown;charset=utf-8'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='交班单-'+$('sheet-period').value+'.md';a.click();URL.revokeObjectURL(a.href);
+}
+
+async function createMakeup(period){ try{const r=await post('/api/makeup',{periodId:period});toast('已创建待交班请求 '+r.id+'，对象：'+r.targets.map(t=>t.groupId).join(','));refreshAll();}catch(e){toast(e.message,false);} }
+let selectedMakeup=null;
+async function dispatchMakeup(){ if(!selectedMakeup){toast('先在下方选择一个补办请求',false);return;}
+  try{const r=await post('/api/makeup/'+selectedMakeup+'/dispatch',{});toast('已对 '+r.targets.length+' 个目标实发新告知（'+r.dispatchIds.length+' 条派发）');refreshAll();}catch(e){toast('派发失败：'+e.message,false);} }
+
+async function newRoundAndNotice(){
+  try{
+    const round=$('n-round').value.trim(), group=$('n-group').value.trim(), notice=$('n-notice').value.trim();
+    const device=$('n-device').value.trim(), slot=Number($('n-slot').value), members=$('n-members').value.split(',').map(s=>s.trim()).filter(Boolean);
+    await post('/api/rounds',{id:round,mode:'live',timelinessDeadline:600});
+    await post('/api/groupings',{periodId:round,groupId:group,version:1,members,scope:'新楼层端资料外新轮次分组'});
+    await post('/api/notices',{periodId:round,noticeId:notice,groupId:group,groupingId:`g-${round}-${group}-v1`,deviceId:device,slot,kind:'standalone'});
+    const d=await post('/api/dispatch',{noticeId:notice});
+    toast('真实实发 '+notice+' → '+device+'：received='+(d.dispatch.reply?.type||'无回应')+'，控制端核实='+d.dispatch.verifiedCommands+'（boot '+d.dispatch.commandBoot+'）');
+    refreshAll();
+  }catch(e){toast('建轮/实发失败：'+e.message,false);}
+}
+async function simulateFieldAck(){
+  try{
+    const round=$('n-round').value.trim(), group=$('n-group').value.trim(), notice=$('n-notice').value.trim();
+    const device=$('n-device').value.trim(), slot=Number($('n-slot').value);
+    await post('/api/clock/advance',{to:12});
+    await post('/api/bench/inject',{device,kind:'ack',body:{panel:'f-new',epoch:11,slot,group,actual:true,noticeIds:[notice],at:12}});
+    const plan=await post('/api/read-plans',{periodId:round,strategy:'custom',targets:[{deviceId:device,slot}]});
+    const done=await post('/api/read-plans/'+plan.id+'/execute',{});
+    const r=done.results[0];
+    toast('现场确认已注入并回读：'+r.outcome+(r.evidenceKey?('（'+r.evidenceKey+'）'):(' '+r.reason)));
+    refreshAll();
+  }catch(e){toast('现场确认/回读失败：'+e.message,false);}
+}
+
+function esc(s){return String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
+async function refreshAll(){
+  let s; try{s=await api('/api/state');}catch(e){$('h-health').textContent='值班台不可达';return;}
+  $('h-health').textContent='值班台正常'; $('h-clock').textContent='时钟 '+s.clock;
+  $('h-bench').textContent='台架 '+(s.periods?'已连接':'—');
+  try{const h=await api('/api/health');$('h-yard').textContent='外院 '+(h.yardUrl?h.yardUrl:'未配置');}catch{}
+  $('periods').innerHTML=Object.values(s.periods).map(p=>`<div style="padding:6px 0;border-bottom:1px solid #eef2f5">
+    <b>${esc(p.id)}</b> ${p.mode==='material'?'<span class="muted">（材料期）</span>':'<span class="muted">（新建）</span>'}
+    ${badge(p.status==='handed'?'confirmed':p.window.status)}<br>
+    <span class="muted">分组 ${p.groupingIds.length} · 告知 ${p.noticeIds.length} · 读窗 ${p.window.used}/${p.window.quota}（${p.window.status}，deadline ${p.timelinessDeadline}）</span></div>`).join('')||'<span class="muted">无</span>';
+  $('plans').innerHTML=Object.values(s.plans).slice().reverse().map(p=>`<div style="padding:6px 0;border-bottom:1px solid #eef2f5">
+    <b>${p.id}</b> ${p.strategy} ${badge(p.status)} <span class="muted">${p.periodId} · ${p.targets.length} 目标</span><br>
+    ${p.results.map(r=>`<code>${esc(r.key.split(':').slice(1).join(':'))}</code> → ${r.outcome}${r.evidenceKey?' ✓':''}`).join('；')||'<span class="muted">未执行</span>'}</div>`).join('')||'<span class="muted">尚无计划</span>';
+  const reqs=Object.values(s.makeupRequests);
+  $('makeups').innerHTML=reqs.map(r=>`<div style="padding:8px;border:1px solid ${selectedMakeup===r.id?'#1d4e89':'#e4e7eb'};border-radius:8px;margin-bottom:6px;cursor:pointer" onclick="selectMakeup('${r.id}')">
+    <b>${r.id}</b> ${badge(r.status==='confirmed'?'confirmed_req':r.status)} <span class="muted">源于 ${r.periodId}</span><br>
+    ${r.targets.map(t=>`· ${esc(t.groupId)} → ${esc(t.newNoticeId)} @${esc(t.deviceId)} ${badge(t.status==='confirmed'?'confirmed_req':t.status)}`).join('<br>')}
+  </div>`).join('')||'<span class="muted">无补办请求</span>';
+  $('late').innerHTML=s.lateReviews.slice().reverse().map(l=>`<div style="padding:6px 0;border-bottom:1px solid #eef2f5"><b>${l.id}</b> <span class="badge b-late-recorded">迟来</span> ${esc(l.groupId)}/${esc(l.noticeId)} <span class="muted">实际@${l.eventAt} 入账时钟@${l.clockAt}</span><br><span class="muted">${esc(l.reason)}</span></div>`).join('')||'<span class="muted">无迟来复核</span>';
+  $('dispatches').innerHTML='<table><thead><tr><th>派发</th><th>告知→终端</th><th>命令id</th><th>到达核实</th><th>回应</th></tr></thead><tbody>'+Object.values(s.dispatches).slice().reverse().map(d=>`<tr><td>${d.id}</td><td>${esc(d.noticeId)}<br>→${esc(d.deviceId)}</td><td><code>${esc(d.commandId)}</code></td><td>${d.verifiedCommands?'✓ commands boot '+d.commandBoot:'✗'}</td><td>${d.reply?esc(d.reply.type+'@'+d.reply.at):esc(d.replyError||'无回应')}</td></tr>`).join('')+'</tbody></table>';
+  $('evidences').innerHTML='<table><thead><tr><th>证据</th><th>期/群组/告知</th><th>来源/位置</th><th>代次</th><th>实际@/读入@</th></tr></thead><tbody>'+Object.values(s.evidences).slice().reverse().map(e=>`<tr><td>${e.id}${e.replayed?' <span class="muted">(重放)</span>':''}</td><td>${esc(e.periodId)}<br>${esc(e.groupId)}<br><code>${esc(e.noticeId)}</code></td><td>${e.source}<br>${esc(e.deviceId)} slot${e.slot??'?'}</td><td>boot ${e.boot??'?'}<br>epoch ${e.body?.epoch??'?'}</td><td>${e.eventAt??'?'} / ${e.capturedAtClock??'?'}</td></tr>`).join('')+'</tbody></table>';
+}
+function selectMakeup(id){selectedMakeup=id;refreshAll();}
+refreshAll(); loadSheet();
+setInterval(refreshAll, 4000);
+</script>
+</body></html>

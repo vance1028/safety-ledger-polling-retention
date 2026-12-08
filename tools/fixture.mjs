@@ -1,7 +1,7 @@
 import { createServer } from 'node:net';
 import { createSocket } from 'node:dgram';
 import { once } from 'node:events';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 
 const host = '127.0.0.1';
@@ -177,6 +177,10 @@ export async function createBench(fixture) {
       send({ type: 'commands', commands: seenCommands });
       return;
     }
+    if (op === 'clock') {
+      send({ type: 'clock', at: sceneTime });
+      return;
+    }
     const state = devices.get(device);
     if (!state) {
       send({ type: 'unknown-device' });
@@ -219,7 +223,19 @@ export async function createBench(fixture) {
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const input = process.argv[2] ?? new URL('../fixtures/session.json', import.meta.url);
   const bench = await createBench(JSON.parse(await readFile(input, 'utf8')));
-  process.stdout.write(JSON.stringify(bench.addresses) + '\n');
+  const addresses = bench.addresses;
+  process.stdout.write(JSON.stringify(addresses) + '\n');
+  // 标准启动（不带夹具参数，即 npm run bench/fixture）时写默认发现文件，
+  // 供 `npm run desk` / `npm run yard` 自动接回；带显式夹具的隔离实例不写。
+  if (process.argv[2] === undefined) {
+    try {
+      const runtimeDir = new URL('../.runtime/', import.meta.url);
+      await mkdir(runtimeDir, { recursive: true });
+      await writeFile(new URL('bench.addresses.json', runtimeDir), JSON.stringify(addresses, null, 2));
+    } catch (err) {
+      process.stderr.write(`[fixture] 地址文件写入失败（不影响终端运行）：${err.message}\n`);
+    }
+  }
   const stop = () => bench.close();
   process.once('SIGINT', stop);
   process.once('SIGTERM', stop);
